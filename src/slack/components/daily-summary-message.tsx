@@ -9,10 +9,11 @@ function formatShortDate(date: Date): string {
   return DateTime.fromJSDate(date).setZone("Europe/London").toFormat("LLL d");
 }
 
-function StaleTicketItem({ ticket, index }: { ticket: StaleTicket; index: number }) {
+function StaleTicketItem({ ticket }: { ticket: StaleTicket }) {
   return (
     <li>
-      {ticket.title} (created {formatShortDate(ticket.createdAt)}, last reply{" "}
+      <a href={ticket.permalink}>{ticket.title}</a> (created {formatShortDate(ticket.createdAt)},
+      last reply{" "}
       {formatShortDate(ticket.lastActivityAt)})
     </li>
   );
@@ -35,16 +36,18 @@ export function buildDailySummaryBlocks(stats: DailySummaryStats): KnownBlock[] 
         ok)
         <br />
         <br />
-        :rac_woah: <b>{stats.openedCount}</b> total tickets were opened and you managed to close{" "}
-        <b>{stats.closedCount}</b> of them! congrats!! :D
+        :rac_woah: you fixed <b>{stats.closedCount}</b> out of <b>{stats.openedCount}</b> tickets
+        opened in the last 24 hours! congrats!! :D
+        <br />
+        :rac_info: <b>{stats.backlogClearedCount}</b> backlog tickets (opened before the last 24
+        hours) were cleared in the last 24 hours
         <br />
         :rac_info: <b>{stats.assignedOpenCount}</b> tickets have been assigned to users, and{" "}
         <b>{stats.openCount}</b> are still open
       </Section>
 
       <Context>
-        you managed to close a whopping <b>{stats.closedCount}</b> tickets in the last 24 hours,
-        well done!
+        you managed to resolve <b>{stats.closedCount}</b> of today's new tickets, well done!
       </Context>
 
       <Divider />
@@ -57,12 +60,12 @@ export function buildDailySummaryBlocks(stats: DailySummaryStats): KnownBlock[] 
           <ol>
             {stats.leaderboard.map((entry) => (
               <li>
-                <a href={`@${entry.userId}`} /> - {entry.closedCount} closed tickets
+                <a href={`@${entry.userId}`} /> - {entry.closedCount} fixed tickets
               </li>
             ))}
           </ol>
         ) : (
-          "nobody has closed a ticket yet"
+          "nobody has fixed a ticket yet"
         )}
       </Section>
 
@@ -76,8 +79,8 @@ export function buildDailySummaryBlocks(stats: DailySummaryStats): KnownBlock[] 
         <br />
         {stats.staleTickets.length > 0 ? (
           <ol>
-            {stats.staleTickets.map((ticket, index) => (
-              <StaleTicketItem ticket={ticket} index={index} />
+            {stats.staleTickets.map((ticket) => (
+              <StaleTicketItem ticket={ticket} />
             ))}
           </ol>
         ) : (

@@ -51,7 +51,15 @@ export class ResolveTicketService {
       };
     }
 
-    const resolved = await this.options.repo.resolveTicket(threadTs, resolverUserId);
+    const creditedResolverUserId = this.getCreditedResolverUserId(
+      {
+        openerUserId: ticket.openerUserId,
+        assigneeUserId: ticket.assigneeUserId,
+      },
+      resolverUserId,
+    );
+
+    const resolved = await this.options.repo.resolveTicket(threadTs, creditedResolverUserId);
     if (!resolved) {
       return {
         outcome: "already_resolved",
@@ -76,6 +84,21 @@ export class ResolveTicketService {
       outcome: "resolved",
       message: "Thread resolved.",
     };
+  }
+
+  private getCreditedResolverUserId(
+    ticket: { openerUserId: string; assigneeUserId: string | null },
+    resolverUserId: string,
+  ): string | null {
+    if (resolverUserId !== ticket.openerUserId) {
+      return resolverUserId;
+    }
+
+    if (ticket.assigneeUserId && ticket.assigneeUserId !== ticket.openerUserId) {
+      return ticket.assigneeUserId;
+    }
+
+    return null;
   }
 
   private async tryAddReaction(

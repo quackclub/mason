@@ -7,7 +7,7 @@ function formatShortDate(date: Date): string {
 }
 
 function staleTicketLine(ticket: StaleTicket, index: number): string {
-  return `${index + 1}. ${ticket.title} (created ${formatShortDate(ticket.createdAt)}, last reply ${formatShortDate(ticket.lastActivityAt)})`;
+  return `${index + 1}. <${ticket.permalink}|${ticket.title}> (created ${formatShortDate(ticket.createdAt)}, last reply ${formatShortDate(ticket.lastActivityAt)})`;
 }
 
 export function buildDailySummaryText(stats: DailySummaryStats): string {
@@ -15,9 +15,9 @@ export function buildDailySummaryText(stats: DailySummaryStats): string {
     stats.leaderboard.length > 0
       ? stats.leaderboard.map(
           (entry, index) =>
-            `${index + 1}. <@${entry.userId}> - ${entry.closedCount} closed tickets`,
+            `${index + 1}. <@${entry.userId}> - ${entry.closedCount} fixed tickets`,
         )
-      : ["1. nobody has closed a ticket yet"];
+      : ["1. nobody has fixed a ticket yet"];
 
   const staleLines =
     stats.staleTickets.length > 0
@@ -28,9 +28,10 @@ export function buildDailySummaryText(stats: DailySummaryStats): string {
     "um, um, hi there! hope i'm not disturbing you, but i just wanted to let you know that i've got some stats for you! :rac_cute:",
     "",
     ":mc-clock: in the last 24 hours... (that's a day, right? right? that's a day, yeah ok)",
-    `:rac_woah: ${stats.openedCount} total tickets were opened and you managed to close ${stats.closedCount} of them! congrats!! :D`,
+    `:rac_woah: you fixed ${stats.closedCount} out of ${stats.openedCount} tickets opened in the last 24 hours! congrats!! :D`,
+    `:rac_info: ${stats.backlogClearedCount} backlog tickets (opened before the last 24 hours) were cleared in the last 24 hours`,
     `:rac_info: ${stats.assignedOpenCount} tickets have been assigned to users, and ${stats.openCount} are still open`,
-    `you managed to close a whopping ${stats.closedCount} tickets in the last 24 hours, well done!`,
+    `you managed to resolve ${stats.closedCount} of today's new tickets, well done!`,
     "",
     ":rac_info: today's leaderboard",
     ...leaderboardLines,

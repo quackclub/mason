@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNotNull, isNull, lt, type SQL, sql } from "drizzle-orm";
 
 import type { Database } from "./client";
 import { type Ticket, tickets } from "./schema";
@@ -18,6 +18,7 @@ export type LeaderboardEntry = {
 
 export type StaleTicket = {
   title: string;
+  permalink: string;
   createdAt: Date;
   lastActivityAt: Date;
 };
@@ -25,6 +26,7 @@ export type StaleTicket = {
 export type DailySummaryStats = {
   openedCount: number;
   closedCount: number;
+  backlogClearedCount: number;
   assignedOpenCount: number;
   openCount: number;
   leaderboard: LeaderboardEntry[];
@@ -42,6 +44,10 @@ function asCount(value: unknown): number {
   }
 
   return 0;
+}
+
+function buildSlackPermalink(channelId: string, threadTs: string): string {
+  return `https://slack.com/archives/${channelId}/p${threadTs.replace(".", "")}`;
 }
 
 export class TicketsRepository {
@@ -124,7 +130,7 @@ export class TicketsRepository {
       );
   }
 
-  async resolveTicket(threadTs: string, resolverUserId: string): Promise<Ticket | null> {
+  async resolveTicket(threadTs: string, resolvedByUserId: string | null): Promise<Ticket | null> {
     const now = new Date();
 
     const resolved = await this.db
@@ -132,7 +138,7 @@ export class TicketsRepository {
       .set({
         status: "resolved",
         resolvedAt: now,
-        resolvedByUserId: resolverUserId,
+        resolvedByUserId,
         updatedAt: now,
         lastActivityAt: now,
       })
@@ -145,7 +151,13 @@ export class TicketsRepository {
   async getDailySummaryStats(since: Date): Promise<DailySummaryStats> {
     const openedCount = await this.getCount(gte(tickets.createdAt, since));
 
-    const closedCount = await this.getCount(gte(tickets.resolvedAt, since));
+    const closedCount = await this.getCount(
+      and(gte(tickets.createdAt, since), gte(tickets.resolvedAt, since)),
+    );
+
+    const backlogClearedCount = await this.getCount(
+      and(lt(tickets.createdAt, since), gte(tickets.resolvedAt, since)),
+    );
 
     const assignedOpenCount = await this.getCount(
       and(eq(tickets.status, "open"), isNotNull(tickets.assigneeUserId)),
@@ -173,6 +185,8 @@ export class TicketsRepository {
 
     const staleRows = await this.db
       .select({
+        helpChannelId: tickets.helpChannelId,
+        threadTs: tickets.threadTs,
         title: tickets.title,
         createdAt: tickets.createdAt,
         lastActivityAt: tickets.lastActivityAt,
@@ -183,10 +197,23 @@ export class TicketsRepository {
       .limit(5);
 
     const staleTickets: StaleTicket[] = staleRows
-      .filter((row): row is { title: string; createdAt: Date; lastActivityAt: Date } => {
-        return Boolean(row.title && row.createdAt && row.lastActivityAt);
-      })
+      .filter(
+        (
+          row,
+        ): row is {
+          helpChannelId: string;
+          threadTs: string;
+          title: string;
+          createdAt: Date;
+          lastActivityAt: Date;
+        } => {
+          return Boolean(
+            row.helpChannelId && row.threadTs && row.title && row.createdAt && row.lastActivityAt,
+          );
+        },
+      )
       .map((row) => ({
+        permalink: buildSlackPermalink(row.helpChannelId, row.threadTs),
         title: row.title,
         createdAt: row.createdAt,
         lastActivityAt: row.lastActivityAt,
@@ -195,6 +222,7 @@ export class TicketsRepository {
     return {
       openedCount,
       closedCount,
+      backlogClearedCount,
       assignedOpenCount,
       openCount,
       leaderboard,
