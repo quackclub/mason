@@ -18,6 +18,7 @@
         "channels:read",
         "groups:history",
         "groups:read",
+        "files:read",
         "reactions:write"
       ]
     }

@@ -9,6 +9,11 @@ import { createDevMacro } from "./macros/dev-macro";
 import { MacroRegistry } from "./macros/registry";
 import { createResolveMacro } from "./macros/resolve-macro";
 import { ThreadTitleSummarizer } from "./openai/thread-title-summarizer";
+import {
+  HackClubOcrClient,
+  ImageTokenRevocationService,
+  RevokerClient,
+} from "./security/image-token-revocation";
 import { ChannelMembershipService } from "./slack/channel-membership";
 import type { SlackClient } from "./slack/client-types";
 import { registerSlackListeners } from "./slack/register-listeners";
@@ -48,6 +53,22 @@ const resolveService = new ResolveTicketService({
   config,
 });
 
+const ocrClient = new HackClubOcrClient({
+  apiKey: env.HACKCLUB_AI_API_KEY,
+  slackBotToken: env.SLACK_BOT_TOKEN,
+  endpoint: env.HACKCLUB_OCR_API_URL,
+});
+
+const revokerClient = new RevokerClient({
+  endpoint: env.REVOKER_API_URL,
+  submitter: env.REVOKER_SUBMITTER,
+});
+
+const imageTokenRevocationService = new ImageTokenRevocationService({
+  ocrClient,
+  revokerClient,
+});
+
 const macros = new MacroRegistry([createResolveMacro(), createDevMacro()]);
 
 registerSlackListeners({
@@ -58,6 +79,7 @@ registerSlackListeners({
   summarizer,
   resolveService,
   macros,
+  imageTokenRevocationService,
 });
 
 app.error(async (error) => {

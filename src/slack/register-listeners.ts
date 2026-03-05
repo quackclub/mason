@@ -4,12 +4,13 @@ import type { BotConfig } from "../config/bot-config";
 import type { TicketsRepository } from "../db/tickets-repository";
 import type { MacroRegistry } from "../macros/registry";
 import type { ThreadTitleSummarizer } from "../openai/thread-title-summarizer";
+import type { ImageTokenRevocationService } from "../security/image-token-revocation";
 import { postDailySummary } from "../summary/post-daily-summary";
 import type { ChannelMembershipService } from "./channel-membership";
 import type { SlackClient } from "./client-types";
 import { buildForwardedTicketBlocks } from "./components/forwarded-ticket-message";
 import { buildHelpReminderBlocks } from "./components/help-reminder-message";
-import { toUserMessageEvent } from "./message-types";
+import { extractMessageImageUrls, toUserMessageEvent } from "./message-types";
 import type { ResolveTicketService } from "./resolve-ticket";
 
 type RegisterSlackListenersOptions = {
@@ -20,16 +21,38 @@ type RegisterSlackListenersOptions = {
   summarizer: ThreadTitleSummarizer;
   resolveService: ResolveTicketService;
   macros: MacroRegistry;
+  imageTokenRevocationService: ImageTokenRevocationService;
 };
 
 export function registerSlackListeners(options: RegisterSlackListenersOptions): void {
-  const { app, config, repo, membershipService, summarizer, resolveService, macros } = options;
+  const {
+    app,
+    config,
+    repo,
+    membershipService,
+    summarizer,
+    resolveService,
+    macros,
+    imageTokenRevocationService,
+  } = options;
 
   app.event("message", async ({ event, client, logger }) => {
     try {
-      const message = toUserMessageEvent(event as unknown as Record<string, unknown>);
+      const rawEvent = event as unknown as Record<string, unknown>;
+      const message = toUserMessageEvent(rawEvent);
       if (!message || message.channel !== config.helpChannelId) {
         return;
+      }
+
+      const imageUrls = extractMessageImageUrls(rawEvent);
+      if (imageUrls.length > 0) {
+        await imageTokenRevocationService.scanMessage({
+          channelId: message.channel,
+          messageTs: message.ts,
+          threadTs: message.thread_ts,
+          imageUrls,
+          logger,
+        });
       }
 
       const slackClient = client as unknown as SlackClient;

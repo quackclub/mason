@@ -12,6 +12,7 @@ Slack help-thread bot using Bun, Bolt, Drizzle ORM, Postgres, ArkType, OpenAI, a
 - Forwards tickets to a tickets channel and deletes forwarded copy on resolve
 - Daily summary message to BTS at midnight UK time
 - Thread title summarization through `openai` package (API URL and key from env)
+- OCR scans image uploads in help channel messages and thread replies, then sends UUID matches to Hack Club revoker
 - Biome linting and GitHub Actions CI
 - Bun tests
 
@@ -58,6 +59,10 @@ Sensitive values stay in env vars:
 - `DATABASE_URL`
 - `OPENAI_API_KEY`
 - `OPENAI_API_URL`
+- `HACKCLUB_AI_API_KEY`
+- `HACKCLUB_OCR_API_URL` (optional override; defaults to `https://ai.hackclub.com/proxy/v1/ocr`)
+- `REVOKER_API_URL` (optional override; defaults to `https://revoke.hackclub.com/api/v1/revocations`)
+- `REVOKER_SUBMITTER` (optional scanner identifier)
 - `BOT_CONFIG_PATH`
 
 Non-sensitive config stays in `config/bot.config.yml`.
